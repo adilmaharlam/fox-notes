@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FOx — Qeyd Kainatı</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400&display=swap');
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --accent:#a855f7; --accent2:#6366f1;
+  --glow:rgba(168,85,247,0.35);
+  --bg:#05030a;
+  --card:rgba(255,255,255,0.04);
+  --card-border:rgba(255,255,255,0.07);
+  --text:#e2e0ea; --text-dim:rgba(255,255,255,0.38);
+  --panel-w:420px;
+}
+
+body {
+  background:var(--bg); color:var(--text);
+  font-family:'Space Grotesk',sans-serif;
+  overflow:hidden; height:100vh; width:100vw;
+  cursor:default; user-select:none;
+}
+
+/* ── canvas ── */
+#universe { position:fixed; inset:0; z-index:0; }
+
+/* ── + button ── */
+.add-btn {
+  position:fixed; bottom:36px; right:40px; z-index:20;
+  width:52px; height:52px; border-radius:50%;
+  border:1px solid var(--card-border); background:var(--card);
+  backdrop-filter:blur(20px); color:var(--accent);
+  font-size:26px; display:flex; align-items:center; justify-content:center;
+  cursor:pointer; transition:all .4s cubic-bezier(.16,1,.3,1);
+  box-shadow:0 0 30px rgba(168,85,247,.08);
+}
+.add-btn:hover { transform:scale(1.12) rotate(90deg); border-color:var(--accent); box-shadow:0 0 40px var(--glow); }
+
+/* ── DATA BUTTONS ── */
+.data-btns {
+  position:fixed; bottom:38px; left:40px; z-index:20;
+  display:flex; gap:8px;
+}
+.data-btn {
+  height:36px; padding:0 14px; border-radius:18px;
+  border:1px solid var(--card-border); background:var(--card);
+  backdrop-filter:blur(20px); color:var(--text-dim);
+  font-family:'Space Grotesk',sans-serif; font-size:12px;
+  font-weight:500; cursor:pointer; display:flex;
+  align-items:center; gap:6px;
+  transition:all .3s cubic-bezier(.16,1,.3,1);
+}
+.data-btn:hover { color:var(--text); border-color:rgba(255,255,255,.2); background:rgba(255,255,255,.07); }
+.data-btn .icon { font-size:13px; }
+
+/* ── IMPORT/EXPORT TOAST ── */
+.toast {
+  position:fixed; bottom:90px; left:40px; z-index:300;
+  padding:11px 18px; border-radius:12px;
+  background:rgba(20,14,36,.97); border:1px solid var(--card-border);
+  font-size:13px; color:var(--text); backdrop-filter:blur(20px);
+  transform:translateY(8px); opacity:0;
+  transition:all .3s cubic-bezier(.16,1,.3,1);
+  pointer-events:none;
+}
+.toast.show { transform:translateY(0); opacity:1; }
+.toast.ok   { border-color:rgba(34,211,238,.4); color:#67e8f9; }
+.toast.err  { border-color:rgba(248,113,113,.4); color:#fca5a5; }
+
+/* ── NEW CATEGORY MODAL ── */
+.modal-overlay {
+  position:fixed; inset:0; z-index:200;
+  background:rgba(5,3,10,.88); backdrop-filter:blur(30px);
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity .35s ease;
+}
+.modal-overlay.active { opacity:1; pointer-events:auto; }
+.modal {
+  background:rgba(18,12,32,.92); border:1px solid var(--card-border);
+  border-radius:24px; padding:38px; width:400px; max-width:92vw;
+  transform:translateY(18px) scale(.97);
+  transition:transform .4s cubic-bezier(.16,1,.3,1);
+}
+.modal-overlay.active .modal { transform:translateY(0) scale(1); }
+.modal h2 {
+  font-size:17px; font-weight:600; margin-bottom:22px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+}
+.modal input {
+  width:100%; padding:13px 17px; border-radius:13px;
+  border:1px solid var(--card-border); background:rgba(255,255,255,.04);
+  color:var(--text); font-family:'Space Grotesk',sans-serif;
+  font-size:15px; outline:none; margin-bottom:16px;
+  transition:border-color .3s;
+}
+.modal input:focus { border-color:var(--accent); }
+.modal input::placeholder { color:var(--text-dim); }
+.color-row { display:flex; gap:9px; margin-bottom:22px; flex-wrap:wrap; }
+.color-dot {
+  width:30px; height:30px; border-radius:50%; cursor:pointer;
+  border:2px solid transparent; transition:all .25s;
+  flex-shrink:0;
+}
+.color-dot:hover,.color-dot.active { transform:scale(1.22); border-color:#fff; }
+.modal-actions { display:flex; gap:10px; }
+.modal-actions button {
+  flex:1; padding:13px; border-radius:13px; border:none;
+  font-family:'Space Grotesk',sans-serif; font-size:14px;
+  font-weight:500; cursor:pointer; transition:all .28s;
+}
+.btn-cancel { background:rgba(255,255,255,.06); color:var(--text-dim); }
+.btn-cancel:hover { background:rgba(255,255,255,.1); color:var(--text); }
+.btn-add { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; }
+.btn-add:hover { transform:translateY(-1px); box-shadow:0 6px 24px var(--glow); }
+
+/* ── NOTES PANEL ── */
+.notes-panel {
+  position:fixed; top:0; right:0; bottom:0;
+  width:var(--panel-w); max-width:96vw;
+  z-index:100;
+  background:rgba(10,6,22,.97); border-left:1px solid var(--card-border);
+  backdrop-filter:blur(40px);
+  display:flex; flex-direction:column;
+  transform:translateX(100%);
+  transition:transform .42s cubic-bezier(.16,1,.3,1);
+  box-shadow:-20px 0 80px rgba(0,0,0,.6);
+}
+.notes-panel.open { transform:translateX(0); }
+
+/* panel header */
+.panel-header {
+  padding:24px 22px 16px;
+  border-bottom:1px solid var(--card-border);
+  flex-shrink:0;
+}
+.panel-title-row {
+  display:flex; align-items:center; gap:10px; margin-bottom:14px;
+}
+.panel-color-dot {
+  width:11px; height:11px; border-radius:50%; flex-shrink:0;
+}
+.panel-title {
+  flex:1; font-size:18px; font-weight:600; color:var(--text);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.panel-count {
+  font-size:11px; letter-spacing:2px;
+  color:var(--text-dim); font-family:'JetBrains Mono',monospace;
+  flex-shrink:0;
+}
+.panel-actions { display:flex; gap:8px; }
+.panel-icon-btn {
+  width:32px; height:32px; border-radius:10px;
+  border:1px solid var(--card-border); background:var(--card);
+  color:var(--text-dim); font-size:15px;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; transition:all .2s;
+  flex-shrink:0;
+}
+.panel-icon-btn:hover { color:var(--text); border-color:rgba(255,255,255,.2); }
+.panel-icon-btn.danger:hover { color:#f87171; border-color:#f87171; }
+
+/* search */
+.panel-search {
+  position:relative;
+}
+.panel-search input {
+  width:100%; padding:10px 16px 10px 38px;
+  border-radius:11px; border:1px solid var(--card-border);
+  background:rgba(255,255,255,.04); color:var(--text);
+  font-family:'Space Grotesk',sans-serif; font-size:13px;
+  outline:none; transition:border-color .25s;
+}
+.panel-search input:focus { border-color:rgba(168,85,247,.5); }
+.panel-search input::placeholder { color:var(--text-dim); }
+.panel-search .search-icon {
+  position:absolute; left:12px; top:50%; transform:translateY(-50%);
+  color:var(--text-dim); font-size:14px; pointer-events:none;
+}
+
+/* new note */
+.new-note-area {
+  padding:14px 22px; border-bottom:1px solid var(--card-border);
+  flex-shrink:0;
+}
+.note-input-wrap {
+  border:1px solid var(--card-border); border-radius:14px;
+  background:rgba(255,255,255,.03); overflow:hidden;
+  transition:border-color .3s;
+}
+.note-input-wrap:focus-within { border-color:rgba(168,85,247,.5); }
+.note-title-input {
+  width:100%; padding:13px 15px 11px;
+  background:transparent; border:none; outline:none;
+  color:var(--text); font-family:'Space Grotesk',sans-serif;
+  font-size:14px; font-weight:600; line-height:1.4;
+  border-bottom:1.5px solid rgba(168,85,247,.45);
+}
+.note-title-input::placeholder { color:var(--text-dim); font-weight:400; }
+.note-title-input:focus { border-bottom-color:rgba(168,85,247,.85); }
+.note-textarea {
+  width:100%; padding:10px 15px 6px;
+  background:transparent; border:none; outline:none;
+  color:rgba(255,255,255,.75); font-family:'Space Grotesk',sans-serif;
+  font-size:13.5px; line-height:1.6; resize:none;
+  min-height:44px; max-height:160px;
+  overflow-y:auto;
+}
+.note-textarea::placeholder { color:var(--text-dim); }
+.note-input-footer {
+  display:flex; align-items:center; justify-content:flex-end;
+  padding:6px 12px 10px;
+}
+.note-submit {
+  padding:6px 16px; border-radius:9px; border:none;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff; font-family:'Space Grotesk',sans-serif;
+  font-size:12px; font-weight:500; cursor:pointer;
+  transition:all .25s; opacity:.7;
+}
+.note-submit:hover,.note-submit.ready { opacity:1; transform:translateY(-1px); }
+
+/* notes list */
+.notes-list {
+  flex:1; overflow-y:auto; padding:14px 22px;
+  scroll-behavior:smooth;
+}
+.notes-list::-webkit-scrollbar { width:4px; }
+.notes-list::-webkit-scrollbar-track { background:transparent; }
+.notes-list::-webkit-scrollbar-thumb { background:rgba(168,85,247,.3); border-radius:2px; }
+
+.note-card {
+  border:1px solid var(--card-border); border-radius:14px;
+  background:rgba(255,255,255,.025); padding:14px 16px;
+  margin-bottom:10px; position:relative;
+  transition:all .25s; cursor:default;
+  animation:noteIn .3s cubic-bezier(.16,1,.3,1);
+}
+@keyframes noteIn {
+  from { opacity:0; transform:translateY(8px) scale(.98); }
+  to   { opacity:1; transform:translateY(0) scale(1); }
+}
+.note-card:hover { background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.12); }
+.note-card.editing { border-color:rgba(168,85,247,.4); background:rgba(168,85,247,.05); }
+
+.note-card-title {
+  font-size:13.5px; font-weight:600; margin-bottom:5px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.note-text {
+  font-size:13.5px; line-height:1.65; color:var(--text);
+  white-space:pre-wrap; word-break:break-word;
+  overflow:hidden;
+}
+.note-text.collapsed {
+  display:-webkit-box; -webkit-line-clamp:4;
+  -webkit-box-orient:vertical; overflow:hidden;
+}
+.note-expand {
+  font-size:11px; color:var(--accent); cursor:pointer;
+  margin-top:4px; display:inline-block;
+}
+.note-expand:hover { text-decoration:underline; }
+
+.note-edit-area {
+  width:100%; background:transparent; border:none; outline:none;
+  color:var(--text); font-family:'Space Grotesk',sans-serif;
+  font-size:13.5px; line-height:1.65; resize:none;
+  min-height:60px;
+}
+
+.note-meta {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-top:9px;
+}
+.note-time {
+  font-size:10.5px; color:var(--text-dim);
+  font-family:'JetBrains Mono',monospace;
+}
+.note-btns { display:flex; gap:6px; opacity:0; transition:opacity .2s; }
+.note-card:hover .note-btns,.note-card.editing .note-btns { opacity:1; }
+.note-btn {
+  font-size:11px; padding:3px 10px; border-radius:7px;
+  border:1px solid var(--card-border); background:var(--card);
+  color:var(--text-dim); cursor:pointer; transition:all .2s;
+}
+.note-btn:hover { color:var(--text); border-color:rgba(255,255,255,.2); }
+.note-btn.del:hover { color:#f87171; border-color:#f87171; }
+.note-btn.save { color:var(--accent); border-color:rgba(168,85,247,.4); }
+.note-btn.save:hover { background:rgba(168,85,247,.1); }
+
+/* load more */
+.load-more-btn {
+  width:100%; padding:11px; border-radius:12px;
+  border:1px solid var(--card-border); background:transparent;
+  color:var(--text-dim); font-family:'Space Grotesk',sans-serif;
+  font-size:12px; cursor:pointer; margin-bottom:8px;
+  transition:all .25s;
+}
+.load-more-btn:hover { color:var(--text); border-color:rgba(255,255,255,.2); }
+
+.empty-state {
+  text-align:center; padding:40px 20px;
+  color:var(--text-dim); font-size:13px; line-height:2;
+}
+.empty-state .emoji { font-size:32px; margin-bottom:10px; display:block; }
+
+/* no-results */
+.no-results {
+  text-align:center; padding:24px;
+  color:var(--text-dim); font-size:13px;
+}
+</style>
+</head>
+<body>
+
+<canvas id="universe"></canvas>
+
+<button class="add-btn" id="addBtn" title="Yeni kateqoriya">+</button>
+
+<div class="data-btns">
+  <button class="data-btn" id="exportBtn"><span class="icon">↓</span> İxrac et</button>
+  <button class="data-btn" id="importBtn"><span class="icon">↑</span> İdxal et</button>
+</div>
+<input type="file" id="importFile" accept=".json" style="display:none" />
+<div class="toast" id="toast"></div>
+
+<!-- NEW CATEGORY MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2>Yeni Sahə</h2>
+    <input type="text" id="catName" placeholder="Sahənin adı (AI, Kitab, Şəxsi…)" />
+    <div class="color-row" id="colorPicker"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="btnCancel">Ləğv et</button>
+      <button class="btn-add" id="btnAdd">Yarat</button>
+    </div>
+  </div>
+</div>
+
+<!-- NOTES PANEL -->
+<div class="notes-panel" id="notesPanel">
+  <div class="panel-header">
+    <div class="panel-title-row">
+      <div class="panel-color-dot" id="panelDot"></div>
+      <div class="panel-title" id="panelTitle"></div>
+      <div class="panel-count" id="panelCount"></div>
+      <div class="panel-actions">
+        <div class="panel-icon-btn danger" id="deleteCatBtn" title="Sahəni sil">🗑</div>
+        <div class="panel-icon-btn" id="closePanelBtn" title="Bağla">✕</div>
+      </div>
+    </div>
+    <div class="panel-search">
+      <span class="search-icon">⌕</span>
+      <input type="text" id="searchInput" placeholder="Qeydlərdə axtar…" />
+    </div>
+  </div>
+
+  <div class="new-note-area">
+    <div class="note-input-wrap">
+      <input class="note-title-input" id="noteTitleInput" type="text" placeholder="Başlıq…" autocomplete="off" />
+      <textarea class="note-textarea" id="noteTextarea" placeholder="Qeyd…" rows="1"></textarea>
+      <div class="note-input-footer">
+        <button class="note-submit" id="noteSubmit">Əlavə et</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes-list" id="notesList"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+//  FOx — Cosmic Notes App
+//  Storage: fox-cats (categories), fox-notes-{id}
+// ══════════════════════════════════════════════════
+
+const canvas = document.getElementById('universe');
+const ctx    = canvas.getContext('2d');
+let W, H, cx, cy;
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  cx = W / 2; cy = H / 2;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ─────────────────────────────────────────────────
+//  DATA LAYER
+// ─────────────────────────────────────────────────
+const COLORS = [
+  '#a855f7','#6366f1','#ec4899','#f43f5e',
+  '#14b8a6','#22d3ee','#f59e0b','#84cc16',
+  '#8b5cf6','#3b82f6','#f97316','#e879f9'
+];
+
+const PAGE_SIZE = 25; // notes per page
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// categories: [{id, name, color}]
+function loadCats()   { return JSON.parse(localStorage.getItem('fox-cats') || '[]'); }
+function saveCats(c)  { localStorage.setItem('fox-cats', JSON.stringify(c)); }
+
+// notes per category: [{id, text, createdAt}] — newest first
+function loadNotes(catId) {
+  return JSON.parse(localStorage.getItem(`fox-notes-${catId}`) || '[]');
+}
+function saveNotes(catId, notes) {
+  localStorage.setItem(`fox-notes-${catId}`, JSON.stringify(notes));
+}
+function addNote(catId, title, text) {
+  const notes = loadNotes(catId);
+  notes.unshift({ id: uid(), title: title || '', text, createdAt: Date.now() });
+  saveNotes(catId, notes);
+  return notes;
+}
+function deleteNote(catId, noteId) {
+  const notes = loadNotes(catId).filter(n => n.id !== noteId);
+  saveNotes(catId, notes);
+  return notes;
+}
+function editNote(catId, noteId, newTitle, newText) {
+  const notes = loadNotes(catId).map(n =>
+    n.id === noteId ? { ...n, title: newTitle || '', text: newText, updatedAt: Date.now() } : n
+  );
+  saveNotes(catId, notes);
+  return notes;
+}
+function deleteCatData(catId) {
+  localStorage.removeItem(`fox-notes-${catId}`);
+}
+
+function noteCount(catId) { return loadNotes(catId).length; }
+
+// ─────────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────────
+let arms = loadCats(); // arm = category
+let activeCatId  = null;  // currently open panel
+let hoveredArm   = null;
+let mouseX = 0, mouseY = 0;
+let smoothMouseX = 0, smoothMouseY = 0;
+let time = 0;
+
+// Mouse/BH physics
+let mouseProximity = 0, mouseAngleSpeed = 0, lastMouseAngle = 0;
+let bhExcitement = 0, bhPulseIntensity = 0;
+let mouseTrail = [];
+const TRAIL_MAX = 40;
+
+// BH size
+const BH_CORE      = 55;
+const BH_HORIZON   = 130;
+const BH_INFLUENCE = 350;
+
+// ─────────────────────────────────────────────────
+//  STARS
+// ─────────────────────────────────────────────────
+const stars = Array.from({ length: 500 }, () => ({
+  x: Math.random() * 2 - 1, y: Math.random() * 2 - 1,
+  z: Math.random(), size: Math.random() * 1.5 + 0.3,
+  twinkle: Math.random() * Math.PI * 2
+}));
+
+// ─────────────────────────────────────────────────
+//  ACCRETION DISK
+// ─────────────────────────────────────────────────
+const diskParticles = Array.from({ length: 900 }, () => {
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 70 + Math.random() * 160;
+  return {
+    angle, radius, baseRadius: radius,
+    speed: (0.15 + Math.random() * 0.4) / (radius * 0.01),
+    size: Math.random() * 2.5 + 0.5,
+    opacity: Math.random() * 0.6 + 0.2,
+    hue: Math.random() > 0.5 ? 270 + Math.random() * 40 : 220 + Math.random() * 30,
+    z: (Math.random() - 0.5) * 0.3
+  };
+});
+
+// ─────────────────────────────────────────────────
+//  AMBIENT PARTICLES
+// ─────────────────────────────────────────────────
+function spawnAmbient() {
+  const angle = Math.random() * Math.PI * 2;
+  const dist  = 350 + Math.random() * 500;
+  return { x: Math.cos(angle)*dist, y: Math.sin(angle)*dist,
+    vx: 0, vy: 0, life: 1, decay: 0.002 + Math.random()*0.003,
+    size: Math.random()*2.5+0.5, hue: 260+Math.random()*60 };
+}
+const ambientParticles = Array.from({ length: 180 }, () => {
+  const p = spawnAmbient(); p.life = Math.random(); return p;
+});
+
+let shockwaves = [];
+let explosions = [];
+
+function spawnShockwave() {
+  shockwaves.push({ radius: BH_CORE, maxRadius: BH_INFLUENCE, life: 1, speed: 4 });
+}
+function spawnExplosion(x, y, color) {
+  for (let i = 0; i < 40; i++) {
+    const a = Math.random()*Math.PI*2, s = 2 + Math.random()*8;
+    explosions.push({ x:x-cx, y:y-cy, vx:Math.cos(a)*s, vy:Math.sin(a)*s,
+      life:1, color, size:Math.random()*3+1 });
+  }
+}
+
+// ─────────────────────────────────────────────────
+//  DRAW — BLACK HOLE
+// ─────────────────────────────────────────────────
+function drawBlackHole() {
+  const exc = bhExcitement;
+  const coreSize    = BH_CORE    + exc * 12;
+  const horizonSize = BH_HORIZON + exc * 25;
+
+  const ringCount = 7 + Math.floor(exc * 5);
+  for (let i = ringCount; i >= 0; i--) {
+    const r = coreSize + 8 + i*(8 + exc*3);
+    const alpha = (0.03 + exc*0.06) + Math.sin(time*(0.5+exc*2)+i)*0.02;
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.strokeStyle = `rgba(168,130,255,${alpha})`;
+    ctx.lineWidth = 1.5 + exc*1.5; ctx.stroke();
+  }
+
+  const dg = ctx.createRadialGradient(cx,cy,coreSize, cx,cy,horizonSize+60);
+  dg.addColorStop(0, `rgba(40,10,80,${0.3+exc*0.3})`);
+  dg.addColorStop(0.5, `rgba(20,5,50,${0.1+exc*0.15})`);
+  dg.addColorStop(1, 'rgba(10,2,25,0)');
+  ctx.beginPath(); ctx.arc(cx,cy,horizonSize+60,0,Math.PI*2);
+  ctx.fillStyle = dg; ctx.fill();
+
+  const hg = ctx.createRadialGradient(cx,cy,0, cx,cy,horizonSize);
+  hg.addColorStop(0,'rgba(0,0,0,1)');
+  hg.addColorStop(0.35,'rgba(0,0,0,.98)');
+  hg.addColorStop(0.6,`rgba(80,30,140,${0.12+exc*0.2})`);
+  hg.addColorStop(0.8,`rgba(60,20,100,${0.06+exc*0.1})`);
+  hg.addColorStop(1,'rgba(60,20,100,0)');
+  ctx.beginPath(); ctx.arc(cx,cy,horizonSize,0,Math.PI*2);
+  ctx.fillStyle = hg; ctx.fill();
+
+  const cg = ctx.createRadialGradient(cx,cy,0, cx,cy,coreSize);
+  cg.addColorStop(0,'#000'); cg.addColorStop(0.7,'#030108');
+  cg.addColorStop(1,`rgba(10,5,20,${0.95-exc*0.1})`);
+  ctx.beginPath(); ctx.arc(cx,cy,coreSize,0,Math.PI*2);
+  ctx.fillStyle = cg; ctx.fill();
+
+  const pa = (0.4+exc*0.5)+Math.sin(time*(1.2+exc*3))*0.15;
+  ctx.beginPath(); ctx.arc(cx,cy,coreSize+2,0,Math.PI*2);
+  ctx.strokeStyle=`rgba(200,160,255,${pa})`; ctx.lineWidth=1.5+exc*2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,coreSize+6,0,Math.PI*2);
+  ctx.strokeStyle=`rgba(140,100,255,${pa*0.5})`; ctx.lineWidth=1+exc; ctx.stroke();
+
+  if (exc > 0.4) {
+    const bp = time*(3+exc*5);
+    for (let i=0; i<6; i++) {
+      const a = bp + i*Math.PI/3;
+      const len = (coreSize+15)+Math.sin(time*4+i)*10*exc;
+      const ex = cx+Math.cos(a)*len, ey = cy+Math.sin(a)*len;
+      const gl = ctx.createLinearGradient(cx,cy,ex,ey);
+      gl.addColorStop(0,'rgba(180,120,255,0)');
+      gl.addColorStop(0.5,`rgba(180,120,255,${exc*0.3})`);
+      gl.addColorStop(1,'rgba(180,120,255,0)');
+      ctx.beginPath();
+      ctx.moveTo(cx+Math.cos(a)*coreSize, cy+Math.sin(a)*coreSize);
+      ctx.lineTo(ex,ey); ctx.strokeStyle=gl; ctx.lineWidth=2*exc; ctx.stroke();
+    }
+  }
+
+  const pr = coreSize+8+Math.sin(time*(0.8+exc*2))*(4+exc*8);
+  const pg = ctx.createRadialGradient(cx,cy,coreSize-5, cx,cy,pr+25);
+  pg.addColorStop(0,'rgba(140,80,255,0)');
+  pg.addColorStop(0.5,`rgba(160,100,255,${(0.06+exc*0.15)+Math.sin(time*(1+exc*3))*0.03})`);
+  pg.addColorStop(1,'rgba(140,80,255,0)');
+  ctx.beginPath(); ctx.arc(cx,cy,pr+25,0,Math.PI*2); ctx.fillStyle=pg; ctx.fill();
+}
+
+// ─────────────────────────────────────────────────
+//  DRAW — ACCRETION DISK
+// ─────────────────────────────────────────────────
+function drawAccretionDisk() {
+  const exc = bhExcitement, sm = 1+exc*3, tb = 0.35+exc*0.1;
+  for (const p of diskParticles) {
+    p.angle += p.speed*0.016*sm;
+    if (exc > 0.3) p.radius = p.baseRadius - exc*15*Math.sin(time+p.angle);
+    else           p.radius += (p.baseRadius - p.radius)*0.02;
+    const w = Math.sin(time*2+p.angle*3)*(3+exc*6)*p.z;
+    const x = cx+Math.cos(p.angle)*p.radius;
+    const y = cy+Math.sin(p.angle)*p.radius*tb+w;
+    const br = Math.max(0.1, 1-(p.radius-70)/160);
+    const eb = br*(1+exc*0.8);
+    ctx.beginPath(); ctx.arc(x,y,p.size*eb,0,Math.PI*2);
+    ctx.fillStyle=`hsla(${p.hue+exc*20},${80+exc*15}%,${55+eb*25}%,${p.opacity*eb})`;
+    ctx.fill();
+  }
+}
+
+// ─────────────────────────────────────────────────
+//  DRAW — STARS (with gravitational lensing)
+// ─────────────────────────────────────────────────
+function drawStars() {
+  const exc = bhExcitement;
+  for (const s of stars) {
+    let sx = cx+s.x*W*0.6, sy = cy+s.y*H*0.6;
+    const dx=sx-cx, dy=sy-cy, dist=Math.sqrt(dx*dx+dy*dy);
+    const lr = BH_HORIZON+80+exc*60;
+    if (dist < lr && dist > 20) {
+      const ls = (1-dist/lr)*(0.3+exc*0.5);
+      const ta = Math.atan2(dy,dx)+Math.PI/2;
+      sx += Math.cos(ta)*ls*40; sy += Math.sin(ta)*ls*40;
+    }
+    const nd = Math.sqrt((sx-cx)**2+(sy-cy)**2);
+    if (nd < BH_HORIZON*0.7) continue;
+    const dim = nd < BH_HORIZON*1.2 ? (nd-BH_HORIZON*0.7)/(BH_HORIZON*0.5) : 1;
+    const tw = 0.3+Math.sin(time*1.5+s.twinkle)*0.3;
+    ctx.beginPath(); ctx.arc(sx,sy,s.size,0,Math.PI*2);
+    ctx.fillStyle=`rgba(220,210,255,${tw*Math.max(0,dim)*s.z})`; ctx.fill();
+  }
+}
+
+// ─────────────────────────────────────────────────
+//  DRAW — AMBIENT PARTICLES
+// ─────────────────────────────────────────────────
+function drawAmbientParticles() {
+  const exc = bhExcitement, fm = 1+exc*4;
+  for (let i=ambientParticles.length-1; i>=0; i--) {
+    const p = ambientParticles[i];
+    const dx=-p.x, dy=-p.y, dist=Math.sqrt(dx*dx+dy*dy);
+    const f=(800*fm)/(dist*dist+100);
+    p.vx+=(dx/dist)*f; p.vy+=(dy/dist)*f;
+    p.vx*=0.99; p.vy*=0.99; p.x+=p.vx; p.y+=p.vy; p.life-=p.decay;
+    if (p.life<=0||dist<BH_CORE*0.8) { ambientParticles[i]=spawnAmbient(); continue; }
+    ctx.beginPath(); ctx.arc(cx+p.x,cy+p.y,p.size*p.life*(1+exc*0.5),0,Math.PI*2);
+    ctx.fillStyle=`hsla(${p.hue},${70+exc*20}%,${65+exc*15}%,${p.life*(0.4+exc*0.3)})`;
+    ctx.fill();
+  }
+  for (let i=explosions.length-1; i>=0; i--) {
+    const p=explosions[i]; p.x+=p.vx; p.y+=p.vy;
+    p.vx*=0.96; p.vy*=0.96; p.life-=0.025;
+    if (p.life<=0) { explosions.splice(i,1); continue; }
+    ctx.beginPath(); ctx.arc(cx+p.x,cy+p.y,p.size*p.life,0,Math.PI*2);
+    ctx.fillStyle=`${p.color}${Math.floor(p.life*200).toString(16).padStart(2,'0')}`;
+    ctx.fill();
+  }
+}
+
+function drawMouseTrail() {
+  if (mouseTrail.length<2) return;
+  const exc=bhExcitement; if(exc<0.05) return;
+  for (let i=1;i<mouseTrail.length;i++) {
+    const p=mouseTrail[i], pv=mouseTrail[i-1];
+    const alpha=(i/mouseTrail.length)*exc*0.6;
+    ctx.beginPath(); ctx.moveTo(pv.x,pv.y); ctx.lineTo(p.x,p.y);
+    ctx.strokeStyle=`rgba(180,140,255,${alpha})`; ctx.lineWidth=(i/mouseTrail.length)*3*exc; ctx.stroke();
+    if(i%3===0&&exc>0.2){ctx.beginPath();ctx.arc(p.x,p.y,1.5*exc,0,Math.PI*2);ctx.fillStyle=`rgba(200,160,255,${alpha*0.8})`;ctx.fill();}
+  }
+}
+
+function drawShockwaves() {
+  for (let i=shockwaves.length-1;i>=0;i--) {
+    const sw=shockwaves[i]; sw.radius+=sw.speed; sw.life-=0.015;
+    if(sw.life<=0||sw.radius>sw.maxRadius){shockwaves.splice(i,1);continue;}
+    ctx.beginPath(); ctx.arc(cx,cy,sw.radius,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(160,120,255,${sw.life*0.25})`; ctx.lineWidth=2*sw.life; ctx.stroke();
+  }
+}
+
+function drawCursorGravityWell() {
+  const exc=bhExcitement; if(exc<0.1) return;
+  const dx=smoothMouseX-cx, dy=smoothMouseY-cy;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist<20||dist>BH_INFLUENCE) return;
+  const g=ctx.createLinearGradient(cx,cy,smoothMouseX,smoothMouseY);
+  g.addColorStop(0,'rgba(140,80,255,0)');
+  g.addColorStop(0.3,`rgba(140,80,255,${exc*0.08})`);
+  g.addColorStop(0.7,`rgba(140,80,255,${exc*0.12})`);
+  g.addColorStop(1,'rgba(140,80,255,0)');
+  const px=-dy/dist*Math.sin(time*2)*30*exc, py=dx/dist*Math.sin(time*2)*30*exc;
+  ctx.beginPath(); ctx.moveTo(cx,cy);
+  ctx.quadraticCurveTo(cx+dx*0.5+px,cy+dy*0.5+py,smoothMouseX,smoothMouseY);
+  ctx.strokeStyle=g; ctx.lineWidth=1+exc; ctx.stroke();
+  const cg=ctx.createRadialGradient(smoothMouseX,smoothMouseY,0,smoothMouseX,smoothMouseY,20+exc*15);
+  cg.addColorStop(0,`rgba(180,140,255,${exc*0.25})`); cg.addColorStop(1,'rgba(180,140,255,0)');
+  ctx.beginPath(); ctx.arc(smoothMouseX,smoothMouseY,20+exc*15,0,Math.PI*2); ctx.fillStyle=cg; ctx.fill();
+}
+
+// ─────────────────────────────────────────────────
+//  DRAW — ARMS (categories)
+// ─────────────────────────────────────────────────
+function getArmPosition(arm, index, total) {
+  const base = (index/total)*Math.PI*2 - Math.PI/2;
+  const r    = 220 + Math.sin(time*0.5+index*1.7)*10;
+  const a    = base + time*0.06;
+  return { x:cx+Math.cos(a)*r, y:cy+Math.sin(a)*r, angle:a, radius:r };
+}
+
+function drawArms() {
+  const total = arms.length; if(!total) return;
+  for (let i=0; i<total; i++) {
+    const arm=arms[i], pos=getArmPosition(arm,i,total);
+    const isActive = arm.id === activeCatId;
+    const isHov    = hoveredArm === i;
+
+    // beam
+    const grad=ctx.createLinearGradient(cx,cy,pos.x,pos.y);
+    grad.addColorStop(0,'rgba(140,80,255,0)');
+    grad.addColorStop(0.3,`${arm.color}${isActive?'35':'15'}`);
+    grad.addColorStop(0.7,`${arm.color}${isActive?'55':'30'}`);
+    grad.addColorStop(1,`${arm.color}08`);
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    const cpx=(cx+pos.x)/2+Math.sin(time+i)*20;
+    const cpy=(cy+pos.y)/2+Math.cos(time+i)*20;
+    ctx.quadraticCurveTo(cpx,cpy,pos.x,pos.y);
+    ctx.strokeStyle=grad; ctx.lineWidth=isActive?2.5:1.5; ctx.stroke();
+
+    // energy particles
+    for (let j=0;j<5;j++) {
+      const t=((time*0.3+j*0.2+i*0.5)%1);
+      const bx=cx+(pos.x-cx)*t+Math.sin(time*2+j)*4;
+      const by=cy+(pos.y-cy)*t+Math.cos(time*2+j)*4;
+      ctx.beginPath(); ctx.arc(bx,by,1.5*(1-Math.abs(t-0.5)*2),0,Math.PI*2);
+      ctx.fillStyle=`${arm.color}${Math.floor((1-Math.abs(t-0.5)*2)*180).toString(16).padStart(2,'0')}`; ctx.fill();
+    }
+
+    // node size
+    const ns = 9 + Math.sin(time*1.5+i)*2 + (isActive?3:0);
+
+    // outer glow
+    const grd=ctx.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,ns*3.5);
+    grd.addColorStop(0,`${arm.color}${isActive?'60':'40'}`);
+    grd.addColorStop(1,`${arm.color}00`);
+    ctx.beginPath(); ctx.arc(pos.x,pos.y,ns*3.5,0,Math.PI*2); ctx.fillStyle=grd; ctx.fill();
+
+    // orb
+    const og=ctx.createRadialGradient(pos.x-2,pos.y-2,0,pos.x,pos.y,ns);
+    og.addColorStop(0,isHov||isActive?'#fff':arm.color);
+    og.addColorStop(0.6,arm.color); og.addColorStop(1,`${arm.color}80`);
+    ctx.beginPath(); ctx.arc(pos.x,pos.y,isHov||isActive?ns*1.35:ns,0,Math.PI*2);
+    ctx.fillStyle=og; ctx.fill();
+
+    // ring
+    ctx.beginPath(); ctx.arc(pos.x,pos.y,ns+5+Math.sin(time+i)*2,0,Math.PI*2);
+    ctx.strokeStyle=`${arm.color}${isActive?'50':'28'}`; ctx.lineWidth=isActive?1.5:1; ctx.stroke();
+
+    // note count badge
+    const cnt = noteCount(arm.id);
+    if (cnt > 0) {
+      ctx.save();
+      ctx.font="bold 9px 'JetBrains Mono',monospace";
+      ctx.textAlign='center';
+      const bx=pos.x+ns+2, by=pos.y-ns-2;
+      ctx.fillStyle=arm.color;
+      ctx.beginPath(); ctx.arc(bx,by,7+Math.floor(Math.log10(cnt+1))*2,0,Math.PI*2);
+      ctx.globalAlpha=0.18; ctx.fill(); ctx.globalAlpha=1;
+      ctx.fillStyle='#fff'; ctx.fillText(cnt>99?'99+':cnt, bx, by+3);
+      ctx.restore();
+    }
+
+    // label
+    ctx.save();
+    ctx.font=`${isHov||isActive?'600':'400'} 12px 'Space Grotesk',sans-serif`;
+    ctx.textAlign='center'; ctx.fillStyle=isHov||isActive?'#fff':`${arm.color}cc`;
+    ctx.shadowColor=arm.color; ctx.shadowBlur=isHov||isActive?18:8;
+    ctx.fillText(arm.name, pos.x, pos.y+ns+20); ctx.restore();
+
+    // tiny orbiters
+    for (let k=0;k<3;k++) {
+      const pa=time*2+k*(Math.PI*2/3)+i, pd=ns+10+Math.sin(time*3+k)*3;
+      ctx.beginPath(); ctx.arc(pos.x+Math.cos(pa)*pd, pos.y+Math.sin(pa)*pd, 1.2,0,Math.PI*2);
+      ctx.fillStyle=`${arm.color}80`; ctx.fill();
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────
+//  HIT TEST
+// ─────────────────────────────────────────────────
+function hitTestArms(mx, my) {
+  for (let i=0; i<arms.length; i++) {
+    const p=getArmPosition(arms[i],i,arms.length);
+    const dx=mx-p.x, dy=my-p.y;
+    if (dx*dx+dy*dy < 1100) return i;
+  }
+  return -1;
+}
+
+// ─────────────────────────────────────────────────
+//  MOUSE PHYSICS
+// ─────────────────────────────────────────────────
+let lastShockwaveTime = 0;
+function updateMouseInteraction() {
+  smoothMouseX += (mouseX-smoothMouseX)*0.1;
+  smoothMouseY += (mouseY-smoothMouseY)*0.1;
+  const dx=smoothMouseX-cx, dy=smoothMouseY-cy;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  const rp=Math.max(0,1-dist/BH_INFLUENCE);
+  mouseProximity += (rp-mouseProximity)*0.08;
+  const ca=Math.atan2(dy,dx);
+  let ad=ca-lastMouseAngle;
+  if(ad>Math.PI) ad-=Math.PI*2; if(ad<-Math.PI) ad+=Math.PI*2;
+  lastMouseAngle=ca;
+  const as=Math.abs(ad)*(dist<BH_INFLUENCE?1:0);
+  mouseAngleSpeed += (as-mouseAngleSpeed)*0.1;
+  const te=Math.min(1, mouseProximity*(1+mouseAngleSpeed*8));
+  bhExcitement += (te-bhExcitement)*0.06;
+  bhPulseIntensity = Math.min(1,mouseAngleSpeed*15)*mouseProximity;
+  if(bhPulseIntensity>0.6&&time-lastShockwaveTime>0.5){spawnShockwave();lastShockwaveTime=time;}
+  if(dist<BH_INFLUENCE){mouseTrail.push({x:smoothMouseX,y:smoothMouseY});if(mouseTrail.length>TRAIL_MAX)mouseTrail.shift();}
+  else if(mouseTrail.length>0) mouseTrail.shift();
+}
+
+// ─────────────────────────────────────────────────
+//  MAIN LOOP
+// ─────────────────────────────────────────────────
+function frame(t) {
+  time = t*0.001; ctx.clearRect(0,0,W,H);
+  updateMouseInteraction();
+  const exc=bhExcitement;
+  const bg=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(W,H)*0.7);
+  bg.addColorStop(0,`rgb(${10+exc*15},${5+exc*5},${21+exc*20})`);
+  bg.addColorStop(0.5,'#060210'); bg.addColorStop(1,'#02010a');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  drawStars(); drawAmbientParticles(); drawShockwaves();
+  drawMouseTrail(); drawCursorGravityWell();
+  drawAccretionDisk(); drawArms(); drawBlackHole();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ─────────────────────────────────────────────────
+//  CANVAS MOUSE
+// ─────────────────────────────────────────────────
+canvas.addEventListener('mousemove', (e) => {
+  mouseX = e.clientX; mouseY = e.clientY;
+  // Don't hover arms if panel is open and mouse is over it
+  const panelEl = document.getElementById('notesPanel');
+  if (panelEl.classList.contains('open') && e.clientX > window.innerWidth - 420) {
+    hoveredArm = null; canvas.style.cursor='default'; return;
+  }
+  const hit = hitTestArms(mouseX, mouseY);
+  hoveredArm = hit >= 0 ? hit : null;
+  canvas.style.cursor = hit >= 0 ? 'pointer' : 'default';
+});
+
+canvas.addEventListener('mouseleave', () => {
+  mouseX = cx + BH_INFLUENCE*2; mouseY = cy + BH_INFLUENCE*2;
+  hoveredArm = null;
+});
+
+canvas.addEventListener('click', (e) => {
+  // ignore clicks landing inside the open panel
+  if (notesPanel.classList.contains('open') && e.clientX > window.innerWidth - 420) return;
+  const hit = hitTestArms(e.clientX, e.clientY);
+  if (hit >= 0) {
+    openNotesPanel(arms[hit].id);   // arm tıklandı → paneli aç
+  } else if (notesPanel.classList.contains('open')) {
+    closeNotesPanel();              // boş yer → paneli bağla
+  }
+});
+
+// ─────────────────────────────────────────────────
+//  NOTES PANEL
+// ─────────────────────────────────────────────────
+const notesPanel    = document.getElementById('notesPanel');
+const panelTitle    = document.getElementById('panelTitle');
+const panelDot      = document.getElementById('panelDot');
+const panelCount    = document.getElementById('panelCount');
+const notesList      = document.getElementById('notesList');
+const noteTitleInput = document.getElementById('noteTitleInput');
+const noteTextarea   = document.getElementById('noteTextarea');
+const noteSubmit     = document.getElementById('noteSubmit');
+const searchInput    = document.getElementById('searchInput');
+
+let panelPage   = 1;  // current page
+let searchQuery = '';
+let allNotesCache = []; // loaded notes for current cat
+
+function openNotesPanel(catId) {
+  activeCatId = catId;
+  const cat = arms.find(a => a.id === catId);
+  if (!cat) return;
+  panelTitle.textContent = cat.name;
+  panelDot.style.background = cat.color;
+  panelDot.style.boxShadow = `0 0 8px ${cat.color}`;
+  searchInput.value = '';
+  searchQuery = '';
+  panelPage = 1;
+  allNotesCache = loadNotes(catId);
+  renderNotes();
+  notesPanel.classList.add('open');
+  noteTitleInput.focus();
+}
+
+function closeNotesPanel() {
+  notesPanel.classList.remove('open');
+  activeCatId = null;
+  noteTitleInput.value = '';
+  noteTextarea.value = '';
+  noteTextarea.style.height = '';
+  noteSubmit.classList.remove('ready');
+}
+
+function renderNotes() {
+  if (!activeCatId) return;
+  const cat = arms.find(a => a.id === activeCatId);
+
+  // Filter
+  let filtered = allNotesCache;
+  if (searchQuery.trim()) {
+    const q = searchQuery.toLowerCase();
+    filtered = allNotesCache.filter(n =>
+      n.text.toLowerCase().includes(q) || (n.title||'').toLowerCase().includes(q)
+    );
+  }
+
+  // Update count
+  const total = allNotesCache.length;
+  panelCount.textContent = total > 0 ? `${total} qeyd` : '';
+
+  notesList.innerHTML = '';
+
+  if (filtered.length === 0 && !searchQuery) {
+    notesList.innerHTML = `<div class="empty-state">
+      <span class="emoji">✦</span>
+      Hələ qeyd yoxdur.<br>Yuxarıdan birini əlavə et.
+    </div>`;
+    return;
+  }
+  if (filtered.length === 0 && searchQuery) {
+    const nr = document.createElement('div');
+    nr.className = 'no-results';
+    nr.textContent = `«${searchQuery}» üçün nəticə tapılmadı.`;
+    notesList.appendChild(nr);
+    return;
+  }
+
+  // Paginate
+  const pageNotes = filtered.slice(0, panelPage * PAGE_SIZE);
+  pageNotes.forEach(n => {
+    notesList.appendChild(buildNoteCard(n, activeCatId, cat.color));
+  });
+
+  // Load more
+  if (filtered.length > panelPage * PAGE_SIZE) {
+    const btn = document.createElement('button');
+    btn.className = 'load-more-btn';
+    const remaining = filtered.length - panelPage * PAGE_SIZE;
+    btn.textContent = `Daha ${Math.min(PAGE_SIZE,remaining)} qeyd yüklə (${remaining} qalıb)`;
+    btn.onclick = () => { panelPage++; renderNotes(); };
+    notesList.appendChild(btn);
+  }
+}
+
+function buildNoteCard(note, catId, color) {
+  const card = document.createElement('div');
+  card.className = 'note-card';
+  card.dataset.id = note.id;
+
+  const isLong = note.text.length > 280 || note.text.split('\n').length > 4;
+  const hasTitle = note.title && note.title.trim();
+
+  card.innerHTML = `
+    ${hasTitle ? `<div class="note-card-title" style="color:${color}">${escHtml(note.title)}</div>` : ''}
+    <div class="note-text ${isLong ? 'collapsed' : ''}" id="nt-${note.id}">${escHtml(note.text)}</div>
+    ${isLong ? `<span class="note-expand" id="exp-${note.id}">Hamısını gör ↓</span>` : ''}
+    <div class="note-meta">
+      <span class="note-time" title="${new Date(note.createdAt).toLocaleString('az-AZ')}">${relTime(note.createdAt)}</span>
+      <div class="note-btns">
+        <button class="note-btn" onclick="startEdit('${note.id}','${catId}')">Düzəlt</button>
+        <button class="note-btn del" onclick="deleteNoteUI('${note.id}','${catId}')">Sil</button>
+      </div>
+    </div>
+  `;
+
+  if (isLong) {
+    const expBtn = card.querySelector(`#exp-${note.id}`);
+    const textEl = card.querySelector(`#nt-${note.id}`);
+    let expanded = false;
+    expBtn.onclick = () => {
+      expanded = !expanded;
+      textEl.classList.toggle('collapsed', !expanded);
+      expBtn.textContent = expanded ? 'Daha az ↑' : 'Hamısını gör ↓';
+    };
+  }
+  return card;
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function relTime(ts) {
+  const diff = Date.now() - ts;
+  const m = Math.floor(diff/60000), h = Math.floor(m/60), d = Math.floor(h/24);
+  if (diff < 60000)  return 'indicə';
+  if (m < 60)        return `${m} dəq əvvəl`;
+  if (h < 24)        return `${h} saat əvvəl`;
+  if (d < 7)         return `${d} gün əvvəl`;
+  return new Date(ts).toLocaleDateString('az-AZ', {day:'numeric',month:'short'});
+}
+
+// ── add note ──
+function submitNote() {
+  const title = noteTitleInput.value.trim();
+  const text  = noteTextarea.value.trim();
+  if ((!title && !text) || !activeCatId) return;
+  allNotesCache = addNote(activeCatId, title, text || '');
+  noteTitleInput.value = '';
+  noteTextarea.value = '';
+  noteTextarea.style.height = '';
+  noteSubmit.classList.remove('ready');
+  panelPage = 1;
+  renderNotes();
+  notesList.scrollTop = 0;
+  noteTitleInput.focus();
+}
+
+noteSubmit.onclick = submitNote;
+
+// Tab: title → textarea
+noteTitleInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') { e.preventDefault(); noteTextarea.focus(); }
+  if (e.key === 'Enter') { e.preventDefault(); noteTextarea.focus(); }
+});
+
+noteTextarea.addEventListener('input', () => {
+  noteTextarea.style.height = 'auto';
+  noteTextarea.style.height = Math.min(noteTextarea.scrollHeight, 160) + 'px';
+  const hasContent = noteTitleInput.value.trim() || noteTextarea.value.trim();
+  noteSubmit.classList.toggle('ready', !!hasContent);
+});
+noteTitleInput.addEventListener('input', () => {
+  const hasContent = noteTitleInput.value.trim() || noteTextarea.value.trim();
+  noteSubmit.classList.toggle('ready', !!hasContent);
+});
+noteTextarea.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submitNote(); }
+});
+
+// ── edit note ──
+function startEdit(noteId, catId) {
+  const card = document.querySelector(`.note-card[data-id="${noteId}"]`);
+  if (!card) return;
+  card.classList.add('editing');
+  const titleEl = card.querySelector('.note-card-title');
+  const textEl  = card.querySelector('.note-text');
+  const expBtn  = card.querySelector('.note-expand');
+  const note    = allNotesCache.find(n => n.id === noteId);
+  if (!note) return;
+
+  // title input
+  const ti = document.createElement('input');
+  ti.type = 'text'; ti.className = 'note-edit-area';
+  ti.style.cssText = 'font-weight:600;font-size:13.5px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:6px;';
+  ti.value = note.title || '';
+  ti.placeholder = 'Başlıq…';
+  if (titleEl) titleEl.replaceWith(ti); else textEl.before(ti);
+
+  // text area
+  const ta = document.createElement('textarea');
+  ta.className = 'note-edit-area';
+  ta.value = note.text;
+  if (expBtn) expBtn.remove();
+  textEl.replaceWith(ta);
+  ta.addEventListener('input', () => { ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; });
+  ti.focus();
+
+  // Replace buttons
+  const btns = card.querySelector('.note-btns');
+  btns.innerHTML = `
+    <button class="note-btn save" id="save-${noteId}">Yadda saxla</button>
+    <button class="note-btn" id="cancel-${noteId}">Ləğv et</button>
+  `;
+  document.getElementById(`save-${noteId}`).onclick = () => {
+    const newTitle = ti.value.trim();
+    const newText  = ta.value.trim();
+    if (!newTitle && !newText) return;
+    allNotesCache = editNote(catId, noteId, newTitle, newText);
+    renderNotes();
+  };
+  document.getElementById(`cancel-${noteId}`).onclick = () => renderNotes();
+}
+
+// ── delete note ──
+function deleteNoteUI(noteId, catId) {
+  const card = document.querySelector(`.note-card[data-id="${noteId}"]`);
+  if (card) { card.style.opacity='0'; card.style.transform='scale(.95)'; }
+  setTimeout(() => {
+    allNotesCache = deleteNote(catId, noteId);
+    renderNotes();
+  }, 220);
+}
+
+// ── search ──
+searchInput.addEventListener('input', () => {
+  searchQuery = searchInput.value;
+  panelPage = 1;
+  renderNotes();
+});
+
+// ── close / delete cat ──
+document.getElementById('closePanelBtn').onclick = closeNotesPanel;
+document.getElementById('deleteCatBtn').onclick = () => {
+  const cat = arms.find(a => a.id === activeCatId);
+  if (!cat) return;
+  if (!confirm(`"${cat.name}" sahəsini VƏ bütün qeydlərini silmək istəyirsiniz?`)) return;
+  const pos = getArmPosition(cat, arms.indexOf(cat), arms.length);
+  spawnExplosion(pos.x, pos.y, cat.color);
+  deleteCatData(cat.id);
+  arms = arms.filter(a => a.id !== cat.id);
+  saveCats(arms);
+  closeNotesPanel();
+};
+
+
+// ─────────────────────────────────────────────────
+//  NEW CATEGORY MODAL
+// ─────────────────────────────────────────────────
+const overlay  = document.getElementById('modalOverlay');
+const catInput = document.getElementById('catName');
+const cpEl     = document.getElementById('colorPicker');
+let selColor   = COLORS[0];
+
+COLORS.forEach((c,i) => {
+  const d = document.createElement('div');
+  d.className = 'color-dot' + (i===0?' active':'');
+  d.style.background = c;
+  d.onclick = () => {
+    document.querySelectorAll('.color-dot').forEach(x=>x.classList.remove('active'));
+    d.classList.add('active'); selColor = c;
+  };
+  cpEl.appendChild(d);
+});
+
+function openModal() {
+  overlay.classList.add('active'); catInput.value=''; catInput.focus();
+  selColor = COLORS[Math.floor(Math.random()*COLORS.length)];
+  document.querySelectorAll('.color-dot').forEach(d => {
+    d.classList.toggle('active', rgbToHex(d.style.background)===selColor);
+  });
+}
+function rgbToHex(rgb) {
+  if(rgb.startsWith('#')) return rgb;
+  const m=rgb.match(/\d+/g); if(!m) return rgb;
+  return '#'+m.slice(0,3).map(x=>parseInt(x).toString(16).padStart(2,'0')).join('');
+}
+function closeModal() { overlay.classList.remove('active'); }
+function createCat() {
+  const name = catInput.value.trim(); if(!name) return;
+  const cat = { id:uid(), name, color:selColor };
+  arms.push(cat); saveCats(arms); closeModal();
+  // auto-open the new category
+  setTimeout(() => openNotesPanel(cat.id), 350);
+}
+
+document.getElementById('addBtn').onclick = openModal;
+document.getElementById('btnCancel').onclick = closeModal;
+document.getElementById('btnAdd').onclick = createCat;
+catInput.addEventListener('keydown', e => {
+  if(e.key==='Enter') createCat();
+  if(e.key==='Escape') closeModal();
+});
+overlay.addEventListener('click', e => { if(e.target===overlay) closeModal(); });
+document.addEventListener('keydown', e => {
+  if((e.key==='+'||e.key==='=') && !overlay.classList.contains('active')
+     && document.activeElement.tagName !== 'TEXTAREA'
+     && document.activeElement.tagName !== 'INPUT') openModal();
+  if(e.key==='Escape') { closeModal(); closeNotesPanel(); }
+});
+
+// Expose for inline onclick
+window.startEdit     = startEdit;
+window.deleteNoteUI  = deleteNoteUI;
+
+// ─────────────────────────────────────────────────
+//  EXPORT / IMPORT
+// ─────────────────────────────────────────────────
+function showToast(msg, type = 'ok', duration = 3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.className = 'toast', duration);
+}
+
+document.getElementById('exportBtn').onclick = () => {
+  const cats  = loadCats();
+  const data  = { version: 1, exportedAt: new Date().toISOString(), categories: cats, notes: {} };
+  cats.forEach(c => { data.notes[c.id] = loadNotes(c.id); });
+
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const date = new Date().toISOString().slice(0, 10);
+  a.href     = url;
+  a.download = `fox-backup-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  const total = cats.reduce((s, c) => s + loadNotes(c.id).length, 0);
+  showToast(`✓ ${cats.length} sahə, ${total} qeyd yükləndi`, 'ok');
+};
+
+document.getElementById('importBtn').onclick = () => {
+  document.getElementById('importFile').click();
+};
+
+document.getElementById('importFile').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data.categories || !data.notes) throw new Error('Format yanlışdır');
+
+      // Mövcud məlumatları saxla, yenilərini üzərinə yaz
+      const existing = loadCats();
+      const existIds = new Set(existing.map(c => c.id));
+      let addedCats = 0, addedNotes = 0;
+
+      data.categories.forEach(cat => {
+        if (!existIds.has(cat.id)) {
+          existing.push(cat);
+          addedCats++;
+        }
+        const notes = data.notes[cat.id] || [];
+        const curNotes = loadNotes(cat.id);
+        const curIds   = new Set(curNotes.map(n => n.id));
+        const newNotes = notes.filter(n => !curIds.has(n.id));
+        if (newNotes.length) {
+          saveNotes(cat.id, [...newNotes, ...curNotes]);
+          addedNotes += newNotes.length;
+        }
+      });
+
+      saveCats(existing);
+      arms = loadCats();
+
+      // Əgər panel açıqdırsa yenilə
+      if (activeCatId) {
+        allNotesCache = loadNotes(activeCatId);
+        renderNotes();
+      }
+
+      showToast(`✓ ${addedCats} yeni sahə, ${addedNotes} yeni qeyd əlavə edildi`, 'ok');
+    } catch (err) {
+      showToast(`✗ Fayl oxunmadı: ${err.message}`, 'err');
+    }
+    e.target.value = ''; // reset input
+  };
+  reader.readAsText(file);
+};
+</script>
+</body>
+</html>
