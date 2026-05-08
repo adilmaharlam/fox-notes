@@ -1,7 +1,5 @@
 # 🌌 FOx — Kosmik Qeyd Tətbiqi
 
-Bilik sahələrin qara dəliyin ətrafında fırlanan ulduzlara çevrilir. Hər sahəyə klikləyib qeydlər əlavə edə bilərsən.
-
 ---
 
 ## İstifadə
